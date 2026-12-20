@@ -1,7 +1,7 @@
 name: iAquaLink WebTouch Bridge
-version: "0.1.0"
+version: "0.2.0"
 slug: webtouch_bridge
-description: Read-only filter and cleaner schedules via MQTT discovery
+description: Read-only schedules and pump-gated cleaner preview (no physical control)
 arch: [amd64]
 startup: application
 boot: manual

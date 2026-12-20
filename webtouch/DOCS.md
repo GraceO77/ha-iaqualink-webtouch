@@ -5,7 +5,13 @@
 3. Start the app. Open its web UI through Home Assistant ingress over trusted HTTPS. Sign in with iAquaLink, then reload to see status. Enable start on boot after testing. On account expiry, sign in again.
 4. Look under MQTT devices for **iAquaLink WebTouch**. Connection and authentication are last-attempt results. Authentication includes controller lookup. Last successful sync, filter and cleaner summaries, cleaner schedule enabled and next nominal start describe page one only. Check connection and timestamp before using them. State messages expire after the polling interval plus four minutes. After an MQTT restart allow up to one poll for states to return.
 
-Only Filter Pump and Clner/Sp3 rows with supported English day labels are understood. Empty, incomplete or unrecognised grids fail closed. Disabled rows remain in the summary but do not count toward the next start. Overlapping windows remain separate. A schedule is not pump telemetry. Next start is calculated at sync time, not a countdown. No write or switch support.
+Only Filter Pump and Clner/Sp3 rows with supported English day labels are understood. Empty, incomplete or unrecognised grids fail closed. Disabled rows remain in the summary but do not count toward the next start. Overlapping windows remain separate. A schedule is not pump telemetry. Next start is calculated at sync time, not a countdown. No writes to equipment or schedules.
+
+## Cleaner preview only
+
+The switch starts or stops a local timer, **not the cleaner**. ON requests a fresh vendor status read (not RPM or flow). The controller must be online, pool pump on and spa off. A single current filter window, one disabled cleaner row and no active cleaner overlap are required on page one. The duration defaults to 60 minutes (15–240). The timer ends before the next cleaner slot or five minutes before filtration ends, whichever comes first. Less than 15 minutes available blocks a new preview. See Cleaner safety check, Preview remaining and Preview finish.
+
+During a preview, pump status is checked roughly every 30 seconds. Failed checks, lost broker connection, schedule changes or restart cancel the timer. No automatic retry. The regular schedule refresh temporarily disables the preview controls. This is not an interlock: a recurring Clner/Sp3 program could outlive the app or start the pump. There is no physical activation path.
 
 ## Privacy and removal
 

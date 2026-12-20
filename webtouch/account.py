@@ -61,7 +61,7 @@ async def enroll(username, password):
         persist(c)
 
 
-async def launch(serial):
+async def launch(serial, *, check_pumps=False):
     client = restore()
     async with client as c:
         persist(c)
@@ -75,6 +75,13 @@ async def launch(serial):
         ]
         if len(matches) != 1:
             raise LookupError
+        if check_pumps:
+            response = await matches[0]._send_home_screen_request()
+            persist(c)
+            home = {}
+            for part in response.json()["home_screen"]:
+                home.update(part)
+            return {key: home.get(key) for key in ("status", "pool_pump", "spa_pump")}
         async with httpx.AsyncClient(
             base_url="https://prm.iaqualink.net/v2/",
             trust_env=False,

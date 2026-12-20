@@ -11,9 +11,11 @@ import sys
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from time import monotonic
 from urllib.parse import parse_qs
 
 import account
+import guard
 import httpx
 import paho.mqtt.client as mqtt
 from schedule import summary
@@ -60,6 +62,113 @@ def discovery(seconds):
         yield f"homeassistant/{kind}/{ROOT}/{key}/config", data
 
 
+def preview_configs():
+    device = next(discovery(600))[1]["device"]
+    for key, kind, label in [
+        ("preview", "switch", "Cleaner preview only"),
+        ("duration", "number", "Preview duration"),
+        ("guard", "sensor", "Cleaner safety check"),
+        ("remaining", "sensor", "Preview remaining"),
+        ("finish", "sensor", "Preview finish"),
+    ]:
+        config = {
+            "name": label,
+            "device": device,
+            "state_topic": guard.PREFIX + key,
+            "availability": [
+                {"topic": guard.PREFIX + "availability"},
+                {"topic": guard.PREFIX + "preview_available"},
+            ],
+            "availability_mode": "all",
+            "unique_id": ROOT + "_" + key,
+        }
+        if kind in ("number", "switch"):
+            config.update(
+                command_topic=guard.PREFIX + key + "/set",
+                retain=False,
+                optimistic=False,
+            )
+        if kind == "number":
+            config.update(
+                min=15, max=240, step=1, unit_of_measurement="min", mode="box"
+            )
+        if key == "remaining":
+            config.update(unit_of_measurement="s", device_class="duration")
+        if key == "finish":
+            config.update(device_class="timestamp")
+        yield f"homeassistant/{kind}/{ROOT}/{key}/config", config
+
+
+def probe(opts):
+    if not lock.acquire(blocking=False):
+        return {}
+    try:
+        return asyncio.run(
+            asyncio.wait_for(
+                account.launch(
+                    opts.get("controller_serial", "").strip(), check_pumps=True
+                ),
+                10,
+            )
+        )
+    finally:
+        lock.release()
+
+
+def attach(m, preview):
+    dirty = threading.Event()
+
+    def receive(client, userdata, msg):
+        if msg.retain or msg.dup or len(msg.payload) > 4:
+            return
+        rev = preview.request(
+            msg.topic.split("/")[-2], msg.payload.decode("ascii", errors="replace")
+        )
+        if rev:
+            threading.Thread(target=preview.check, args=(rev,), daemon=True).start()
+        dirty.set()
+
+    def subscribe(client, *_):
+        client.subscribe(
+            [(guard.PREFIX + k + "/set", 0) for k in ("duration", "preview")]
+        )
+        dirty.set()
+
+    def disconnected(client, *_):
+        preview.schedule([], 0)
+        dirty.set()
+
+    m.on_disconnect = disconnected
+    m.on_message = receive
+    m.on_connect = subscribe
+    subscribe(m)
+    for topic, data in preview_configs():
+        send(m, topic, json.dumps(data), True)
+    return dirty
+
+
+def watch(m, preview, dirty, seconds):
+    until = monotonic() + seconds
+    last = None
+    refresh = 0
+    while not wake.is_set() and monotonic() < until:
+        dirty.clear()
+        if not m.is_connected():
+            preview.schedule([], 0)
+            raise ConnectionError
+        rev = preview.tick()
+        if rev:
+            preview.check(rev)
+        snap = preview.snapshot()
+        if snap != last or monotonic() >= refresh:
+            for k, v in snap.items():
+                send(m, guard.PREFIX + k, v)
+            send(m, guard.PREFIX + "preview_available", "online", True)
+            refresh = monotonic() + 45
+            last = snap
+        dirty.wait(1)
+
+
 def broker():
     r = httpx.get(
         "http://supervisor/services/mqtt",
@@ -98,7 +207,7 @@ def publish(m, values, seconds):
     send(m, ROOT + "/availability", "online", True)
 
 
-def fetch(options):
+def fetch(options, preview=None):
     global status
     with lock:
         if not account.state.exists():
@@ -130,7 +239,10 @@ def fetch(options):
                 "LANG": "C.UTF-8",
             },
         )
-        data = summary(json.loads(result.stdout), options["timezone"])
+        rows = json.loads(result.stdout)
+        data = summary(rows, options["timezone"])
+        if preview:
+            preview.schedule(rows, options["interval_minutes"] * 60)
         status = "Schedule read succeeded"
         return dict(data, connected="ON", authenticated="ON")
     except Exception as e:  # noqa: BLE001 - fail closed without exposing request data
@@ -208,6 +320,7 @@ def main():
     signal.signal(signal.SIGINT, end)
     server = HTTPServer(("0.0.0.0", 8099), Setup)
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    preview = guard.Preview(opts, lambda: probe(opts))
     m = None
     try:
         while not stop.is_set():
@@ -216,9 +329,15 @@ def main():
             try:
                 if not m:
                     m = connect(broker())
-                values = fetch(opts)
+                    dirty = attach(m, preview)
+                send(m, guard.PREFIX + "preview_available", "offline", True)
+                values = fetch(opts, preview)
+                if values.get("connected") != "ON":
+                    preview.schedule([], 0)
                 publish(m, values, seconds)
                 print(status)
+                watch(m, preview, dirty, delay)
+                continue
             except Exception as e:  # noqa: BLE001 - fail closed without exposing request data
                 print("MQTT unavailable:", type(e).__name__)
                 delay = 90
@@ -231,6 +350,7 @@ def main():
         server.shutdown()
         if m:
             try:
+                send(m, guard.PREFIX + "preview_available", "offline", True)
                 send(m, ROOT + "/availability", "offline", True)
             finally:
                 m.disconnect()
