@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.env*
+*.log
+*.json
+*.pem
+*.key
+*.tar*
+data/
+result/
+.venv/
+.ruff_cache/

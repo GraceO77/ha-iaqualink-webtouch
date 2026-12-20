@@ -1,0 +1,20 @@
+name: iAquaLink WebTouch Bridge
+version: "0.1.0"
+slug: webtouch_bridge
+description: Read-only filter and cleaner schedules via MQTT discovery
+arch: [amd64]
+startup: application
+boot: manual
+init: true
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:pool
+services: ["mqtt:need"]
+options:
+  interval_minutes: 30
+  timezone: Australia/Melbourne
+  controller_serial: ""
+schema:
+  interval_minutes: int(10,1440)
+  timezone: str
+  controller_serial: str?
