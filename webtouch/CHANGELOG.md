@@ -1,3 +1,7 @@
+# 0.2.1
+
+Require Chromium sandbox by default, with explicit compatibility mode. Pin Python wheels by hash, harden token writes and ingress headers, and document repository migration. No changes to physical control.
+
 # 0.2.0
 
 Add a local cleaner timer preview with read-only pump checks. No equipment control or schedule writes.

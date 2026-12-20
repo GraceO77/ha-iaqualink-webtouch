@@ -13,6 +13,10 @@ The switch starts or stops a local timer, **not the cleaner**. ON requests a fre
 
 During a preview, pump status is checked roughly every 30 seconds. Failed checks, lost broker connection, schedule changes or restart cancel the timer. No automatic retry. The regular schedule refresh temporarily disables the preview controls. This is not an interlock: a recurring Clner/Sp3 program could outlive the app or start the pump. There is no physical activation path.
 
+## Browser sandbox
+
+`chromium_sandbox` defaults to true. Some container hosts block Chromium sandbox startup. There is no automatic fallback. If launch fails, keep protection mode on. Setting `chromium_sandbox` to false and restarting explicitly opts into reduced isolation (the behavior of earlier releases). The browser still runs under a separate unprivileged user with a restricted environment. Do not disable host protections. For stronger isolation, leave this setting on and do not use the bridge on incompatible hosts.
+
 ## Privacy and removal
 
 The app stores email and renewal token in `/data/renew.json` with restricted permissions, not the account password. This is persistent storage, not encrypted by this app. Protect backups, the MQTT broker and Home Assistant admin access. Use encrypted backups. Do not forward logs or launch links. To remove, stop and uninstall the app, revoke the vendor session and remove retained discovery configs for `webtouch_bridge` from your broker if needed. No schedule deletion is necessary.

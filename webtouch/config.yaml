@@ -1,5 +1,6 @@
 name: iAquaLink WebTouch Bridge
-version: "0.2.0"
+version: "0.2.1"
+url: https://github.com/GraceO77/ha-iaqualink-webtouch
 slug: webtouch_bridge
 description: Read-only schedules and pump-gated cleaner preview (no physical control)
 arch: [amd64]
@@ -14,7 +15,9 @@ options:
   interval_minutes: 30
   timezone: Australia/Melbourne
   controller_serial: ""
+  chromium_sandbox: true
 schema:
   interval_minutes: int(10,1440)
   timezone: str
   controller_serial: str?
+  chromium_sandbox: bool

@@ -204,14 +204,23 @@ def live(page, launch, info):
     navigate(page, info, arm)
 
 
+def launch_browser(pw, sandbox):
+    return pw.chromium.launch(
+        executable_path="/usr/bin/chromium",
+        chromium_sandbox=sandbox,
+        args=["--disable-dev-shm-usage"],
+    )
+
+
 if __name__ == "__main__":
     info = {"navigation": []}
     try:
         launch = sys.stdin.readline().strip()
         with sync_playwright() as pw:
-            b = pw.chromium.launch(
-                executable_path="/usr/bin/chromium", args=["--disable-dev-shm-usage"]
-            )
+            try:
+                b = launch_browser(pw, sys.argv[1:] != ["--compatibility"])
+            except Exception:  # noqa: BLE001 - never log browser details
+                sys.exit(3)
             ctx = b.new_context(service_workers="block", accept_downloads=False)
             live(ctx.new_page(), launch, info)
             ctx.close()

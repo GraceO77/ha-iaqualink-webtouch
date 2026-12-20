@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import re
+import tempfile
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -17,9 +18,15 @@ state = Path("/data/renew.json")
 
 
 def save(path, data):
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data))
-    tmp.replace(path)
+    with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", delete=False) as f:
+        tmp = Path(f.name)
+        try:
+            json.dump(data, f)
+            f.flush()
+            os.fsync(f.fileno())
+            tmp.replace(path)
+        finally:
+            tmp.unlink(missing_ok=True)
 
 
 class RefreshOnly(AqualinkClient):

@@ -1,0 +1,23 @@
+name: Release checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Scan tracked files without credential verification
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/scan"
+          source "$RUNNER_TEMP/scan/bin/activate"
+          pip install detect-secrets==1.5.0
+          detect-secrets scan --no-verify | python -c 'import json,sys; hits=json.load(sys.stdin)["results"]; print("Files flagged:",len(hits)); sys.exit(bool(hits))'
+      - name: Build and run offline tests
+        run: |
+          docker build -t webtouch-test webtouch
+          docker run --rm --network none -v "$PWD/tests:/tests:ro" webtouch-test python -m unittest discover -s /tests -v

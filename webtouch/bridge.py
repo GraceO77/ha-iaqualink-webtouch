@@ -223,8 +223,11 @@ def fetch(options, preview=None):
             status = "Account or controller lookup failed: " + type(e).__name__
             return {"connected": "OFF", "authenticated": "OFF"}
     try:
+        args = [sys.executable, "-IB", "/bridge/browser.py"]
+        if options.get("chromium_sandbox", True) is False:
+            args.append("--compatibility")
         result = subprocess.run(
-            [sys.executable, "-IB", "/bridge/browser.py"],
+            args,
             input=url,
             text=True,
             capture_output=True,
@@ -246,7 +249,10 @@ def fetch(options, preview=None):
         status = "Schedule read succeeded"
         return dict(data, connected="ON", authenticated="ON")
     except Exception as e:  # noqa: BLE001 - fail closed without exposing request data
-        status = "Schedule unavailable: " + type(e).__name__
+        if isinstance(e, subprocess.CalledProcessError) and e.returncode == 3:
+            status = "Browser launch failed. Check sandbox support in Documentation."
+        else:
+            status = "Schedule unavailable: " + type(e).__name__
         return {"connected": "OFF", "authenticated": "ON"}
 
 
@@ -264,6 +270,8 @@ class Setup(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header(
             "Content-Security-Policy",
             "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'",
@@ -310,6 +318,8 @@ class Setup(BaseHTTPRequestHandler):
 def main():
     logging.disable(logging.CRITICAL)
     opts = json.loads(Path("/data/options.json").read_text())
+    if opts.get("chromium_sandbox", True) is False:
+        print("Compatibility mode: Chromium sandbox disabled by configuration")
     seconds = max(600, int(opts["interval_minutes"]) * 60)
 
     def end(*_):
