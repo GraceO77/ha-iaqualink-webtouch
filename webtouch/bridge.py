@@ -37,6 +37,30 @@ nonce = secrets.token_urlsafe(32)
 status = "Waiting for first read"
 
 
+configured = False
+login_error = None
+
+
+def configure_login(options):
+    """One password attempt per startup, never silently use a different account."""
+    global configured, login_error
+    username = (options.pop("username", None) or "").strip()
+    password = options.pop("password", None) or ""
+    configured = bool(username or password)
+    login_error = None
+    if not configured:
+        return
+    if not username or not password:
+        login_error = "Set both username and password in Configuration, or clear both. Restart the app."
+        return
+    try:
+        asyncio.run(asyncio.wait_for(account.enroll(username, password), 30))
+    except Exception:  # noqa: BLE001 - suppress credential-bearing errors
+        login_error = (
+            "Configuration sign-in failed. Check account and network, then restart."
+        )
+
+
 def discovery(seconds):
     for key, (name, device_class) in FIELDS.items():
         kind = (
@@ -100,7 +124,7 @@ def preview_configs():
 
 
 def probe(opts):
-    if not lock.acquire(blocking=False):
+    if login_error or not lock.acquire(blocking=False):
         return {}
     try:
         return asyncio.run(
@@ -210,6 +234,9 @@ def publish(m, values, seconds):
 def fetch(options, preview=None):
     global status
     with lock:
+        if login_error:
+            status = login_error
+            return {"connected": "OFF", "authenticated": "OFF"}
         if not account.state.exists():
             status = "Sign in to begin"
             return {"connected": "OFF", "authenticated": "OFF"}
@@ -277,6 +304,11 @@ class Setup(BaseHTTPRequestHandler):
             "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'",
         )
         self.end_headers()
+        if configured:
+            self.wfile.write(
+                f"<!doctype html><title>WebTouch</title><h1>WebTouch</h1><p>{status}</p><p>Sign-in is managed in app Configuration. Restart after changes.</p>".encode()
+            )
+            return
         self.wfile.write(
             f"""<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>WebTouch</title>
         <style>body{{font:17px system-ui;max-width:29rem;margin:8vh auto;padding:1rem;color:#143453;background:#f3f9fc}}input,button{{display:block;width:100%;padding:.7rem;box-sizing:border-box;font:inherit;margin:.4rem 0 1rem;border:1px solid #628594;border-radius:.5rem}}button{{background:#07566b;color:white}}small{{line-height:1.6}}</style>
@@ -286,6 +318,8 @@ class Setup(BaseHTTPRequestHandler):
     def do_POST(self):
         global status, nonce
         if self.client_address[0] != "172.30.32.2":
+            return self.send_error(403)
+        if configured:
             return self.send_error(403)
         n = self.headers.get("Content-Length", "")
         if not n.isdigit() or not 0 < int(n) < 8192:
@@ -318,6 +352,7 @@ class Setup(BaseHTTPRequestHandler):
 def main():
     logging.disable(logging.CRITICAL)
     opts = json.loads(Path("/data/options.json").read_text())
+    configure_login(opts)
     if opts.get("chromium_sandbox", True) is False:
         print("Compatibility mode: Chromium sandbox disabled by configuration")
     seconds = max(600, int(opts["interval_minutes"]) * 60)

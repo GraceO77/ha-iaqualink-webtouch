@@ -7,6 +7,12 @@
 
 Only Filter Pump and Clner/Sp3 rows with supported English day labels are understood. Empty, incomplete or unrecognised grids fail closed. Disabled rows remain in the summary but do not count toward the next start. Overlapping windows remain separate. A schedule is not pump telemetry. Next start is calculated at sync time, not a countdown. No writes to equipment or schedules.
 
+## Sign-in options
+
+Already signed in? Leave both fields blank. For setup without the web UI, enter your iAquaLink email in `username` and your password in `password` under Configuration, save and restart. Supervisor stores the password in app options and potentially backups; masking is not encryption. Use trusted HTTPS. Never share options or diagnostics containing credentials.
+
+The app attempts one configured login per startup. On failure or a missing field it blocks reads rather than falling back to an earlier account. Correct the options and restart. With options set the web UI is status-only. After a successful sync you can clear **both** fields and restart to use the saved renewal token. Clearing both resumes the last successful account, not a sign-out. The internal headless browser still reads schedules; you need not keep a browser open.
+
 ## Cleaner preview only
 
 The switch starts or stops a local timer, **not the cleaner**. ON requests a fresh vendor status read (not RPM or flow). The controller must be online, pool pump on and spa off. A single current filter window, one disabled cleaner row and no active cleaner overlap are required on page one. The duration defaults to 60 minutes (15–240). The timer ends before the next cleaner slot or five minutes before filtration ends, whichever comes first. Less than 15 minutes available blocks a new preview. See Cleaner safety check, Preview remaining and Preview finish.
@@ -19,4 +25,4 @@ During a preview, pump status is checked roughly every 30 seconds. Failed checks
 
 ## Privacy and removal
 
-The app stores email and renewal token in `/data/renew.json` with restricted permissions, not the account password. This is persistent storage, not encrypted by this app. Protect backups, the MQTT broker and Home Assistant admin access. Use encrypted backups. Do not forward logs or launch links. To remove, stop and uninstall the app, revoke the vendor session and remove retained discovery configs for `webtouch_bridge` from your broker if needed. No schedule deletion is necessary.
+Outside Supervisor options, the app stores email and renewal token in `/data/renew.json` with restricted permissions, not the account password. This is persistent storage, not encrypted by this app. Protect backups, the MQTT broker and Home Assistant admin access. Use encrypted backups. Do not forward logs or launch links. To remove, stop and uninstall the app, revoke the vendor session and remove retained discovery configs for `webtouch_bridge` from your broker if needed. No schedule deletion is necessary.

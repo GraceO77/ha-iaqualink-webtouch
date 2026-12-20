@@ -1,3 +1,7 @@
+# 0.2.2
+
+Optional Configuration username and password for sign-in without opening the web UI. Existing sessions continue with blank fields. Cleaner remains preview only.
+
 # 0.2.1
 
 Require Chromium sandbox by default, with explicit compatibility mode. Pin Python wheels by hash, harden token writes and ingress headers, and document repository migration. No changes to physical control.

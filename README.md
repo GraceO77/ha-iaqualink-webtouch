@@ -7,7 +7,7 @@ Experimental, independent Home Assistant app. Reads the first WebTouch schedule 
 [![Add repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FGraceO77%2Fha-iaqualink-webtouch)
 
 1. Add this repository using the button above or paste `https://github.com/GraceO77/ha-iaqualink-webtouch` into **Settings → Apps → App store → ⋮ → Repositories**. This requires a repository accessible to Supervisor.
-2. Install **iAquaLink WebTouch Bridge**. Set the pool time zone and start the app. Open the web UI through Home Assistant over HTTPS, sign in, then reload to check the first sync.
+2. Install **iAquaLink WebTouch Bridge**. Set the pool time zone and start the app. Use the web UI over HTTPS for token-only storage, or set `username` (email) and `password` in Configuration and restart. Supervisor stores configured passwords in options and potentially backups. [Clear both after first sync](webtouch/DOCS.md#sign-in-options) to use the stored session.
 3. Check **Settings → Devices & services → MQTT → iAquaLink WebTouch**. Confirm that the last successful sync is recent before enabling start on boot. Apply future version updates from the app page.
 
 ![WebTouch sign-in form, with empty fields](sign-in.png)
