@@ -1,5 +1,5 @@
 name: iAquaLink WebTouch Bridge
-version: "0.2.2"
+version: "0.3.0"
 url: https://github.com/GraceO77/ha-iaqualink-webtouch
 slug: webtouch_bridge
 description: Read-only schedules and pump-gated cleaner preview (no physical control)

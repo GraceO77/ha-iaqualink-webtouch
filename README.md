@@ -1,6 +1,6 @@
 # iAquaLink WebTouch Bridge
 
-Experimental, independent Home Assistant app. Reads the first WebTouch schedule page for Filter Pump and Clner/Sp3 and publishes seven schedule and connection entities plus five local cleaner preview entities via MQTT discovery. It does not control equipment, edit schedules, or measure RPM. Keep the standard iAquaLink integration installed.
+Experimental, independent Home Assistant app. Reads the first WebTouch schedule page for Filter Pump and Clner/Sp3 and publishes eight schedule, pump RPM and connection entities plus five local cleaner preview entities via MQTT discovery. It does not control equipment, edit schedules, or infer cleaner activation from RPM. Keep the standard iAquaLink integration installed.
 
 ## Install
 

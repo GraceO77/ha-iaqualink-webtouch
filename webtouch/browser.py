@@ -50,7 +50,7 @@ def allowed(data, expected, key):
         and set(data) == {"dt", "actionID", "command"}
         and data["actionID"] == key
         and data["command"] == expected
-        and expected in ("1", "2", "17")
+        and expected in ("1", "2", "6", "17")
         and str(data["dt"]).isdigit()
     )
 
@@ -114,6 +114,36 @@ def navigate(page, info, arm):
                 button.click(timeout=4000)
         page.wait_for_timeout(500)
     raise TimeoutError
+
+
+def parse_rpm(label, text):
+    if label.strip().casefold() != "filter pump":
+        return None
+    match = re.fullmatch(r"RPM:\s*([0-9]{1,4})", text.strip(), re.IGNORECASE)
+    return int(match[1]) if match else None
+
+
+def read_rpm(page, arm):
+    # Only the global Status navigation button on the verified schedule screen.
+    button = page.locator('[id="1_24_12"]:visible')
+    if button.count() != 1 or not button.evaluate(
+        """e=>String(window.currentID)==='40' && e.innerText.trim()==='Status' && String(window.clickID?.[e.id])==='6'"""
+    ):
+        return None
+    arm("6")
+    button.click(timeout=3000)
+    page.wait_for_function("String(window.currentID)==='91'", timeout=10000)
+    previous = None
+    for _ in range(12):
+        page.wait_for_timeout(500)
+        label, text = page.evaluate("""()=>{
+        const field=id=>{const el=document.getElementById(id);return el?.getClientRects().length && getComputedStyle(el).visibility==='visible'?el.innerText:''};
+        return String(window.currentID)==='91'?[field('91_25_1'),field('91_25_10')]:['',''];}""")
+        rpm = parse_rpm(label, text)
+        if rpm is not None and rpm == previous:
+            return rpm
+        previous = rpm
+    return None
 
 
 def live(page, launch, info):
@@ -202,6 +232,17 @@ def live(page, launch, info):
     info["stage"] = "waiting for home"
     page.goto(HOME, wait_until="domcontentloaded", timeout=25000)
     navigate(page, info, arm)
+    if (
+        info.get("slots_complete")
+        and not info.get("unknown")
+        and not info.get("blocked")
+    ):
+        try:
+            info["rpm"] = read_rpm(page, arm)
+        except Exception:  # noqa: BLE001 - optional status screen; no raw browser errors
+            info["rpm"] = None
+        finally:
+            arm(None)
 
 
 def launch_browser(pw, sandbox):
@@ -234,6 +275,6 @@ if __name__ == "__main__":
             or any(x != 200 for x in info.get("http", []))
         ):
             raise ValueError
-        print(json.dumps(info["rows"]))
+        print(json.dumps({"rows": info["rows"], "rpm": info.get("rpm")}))
     except Exception:  # noqa: BLE001 - fail closed without exposing request data
         sys.exit(1)

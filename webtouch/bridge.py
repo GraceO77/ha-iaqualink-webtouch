@@ -22,6 +22,7 @@ from schedule import summary
 
 ROOT = "webtouch_bridge"
 FIELDS = {
+    "rpm": ("Filter pump speed", None),
     "connected": ("WebTouch connection", "connectivity"),
     "authenticated": ("Authentication", None),
     "sync": ("Last successful sync", "timestamp"),
@@ -81,6 +82,13 @@ def discovery(seconds):
             "availability_topic": ROOT + "/availability",
             "expire_after": seconds + 240,
         }
+        if key == "rpm":
+            data.update(
+                unit_of_measurement="rpm",
+                state_class="measurement",
+                icon="mdi:pump",
+                force_update=True,
+            )
         if device_class:
             data["device_class"] = device_class
         yield f"homeassistant/{kind}/{ROOT}/{key}/config", data
@@ -226,7 +234,7 @@ def send(m, topic, value, retain=False):
 def publish(m, values, seconds):
     for topic, config in discovery(seconds):
         send(m, topic, json.dumps(config), True)
-    for key, value in values.items():
+    for key, value in {"rpm": None, **values}.items():
         send(m, ROOT + "/" + key, value if value is not None else "None")
     send(m, ROOT + "/availability", "online", True)
 
@@ -269,12 +277,13 @@ def fetch(options, preview=None):
                 "LANG": "C.UTF-8",
             },
         )
-        rows = json.loads(result.stdout)
+        sample = json.loads(result.stdout)
+        rows = sample["rows"]
         data = summary(rows, options["timezone"])
         if preview:
             preview.schedule(rows, options["interval_minutes"] * 60)
         status = "Schedule read succeeded"
-        return dict(data, connected="ON", authenticated="ON")
+        return dict(data, connected="ON", authenticated="ON", rpm=sample.get("rpm"))
     except Exception as e:  # noqa: BLE001 - fail closed without exposing request data
         if isinstance(e, subprocess.CalledProcessError) and e.returncode == 3:
             status = "Browser launch failed. Check sandbox support in Documentation."

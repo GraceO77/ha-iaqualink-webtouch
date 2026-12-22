@@ -7,6 +7,10 @@
 
 Only Filter Pump and Clner/Sp3 rows with supported English day labels are understood. Empty, incomplete or unrecognised grids fail closed. Disabled rows remain in the summary but do not count toward the next start. Overlapping windows remain separate. A schedule is not pump telemetry. Next start is calculated at sync time, not a countdown. No writes to equipment or schedules.
 
+## Filter pump speed
+
+The MQTT sensor samples controller-reported RPM on the TRi Status page at each schedule poll. Check Last successful sync for sample time. This is not continuous telemetry or proof of cleaner activity. Missing or ambiguous readings are unknown, not zero. Repeated samples are published even if the RPM is unchanged.
+
 ## Sign-in options
 
 Already signed in? Leave both fields blank. For setup without the web UI, enter your iAquaLink email in `username` and your password in `password` under Configuration, save and restart. Supervisor stores the password in app options and potentially backups; masking is not encryption. Use trusted HTTPS. Never share options or diagnostics containing credentials.

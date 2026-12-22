@@ -1,3 +1,7 @@
+# 0.3.0
+
+Read filter pump RPM from WebTouch Status at each schedule sync. Missing feedback is unknown, not zero. No equipment writes.
+
 # 0.2.2
 
 Optional Configuration username and password for sign-in without opening the web UI. Existing sessions continue with blank fields. Cleaner remains preview only.
